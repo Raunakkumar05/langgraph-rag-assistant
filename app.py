@@ -202,6 +202,33 @@ def render_assistant_body(message: dict, key_prefix: str) -> None:
         render_sources(message["sources"], key_prefix)
 
 
+def render_hero(compact: bool = False) -> None:
+    """Full hero on the start screen, a compact bar once a chat is open."""
+    classes = "rag-hero rag-hero--compact" if compact else "rag-hero"
+    subtitle = (
+        ""
+        if compact
+        else """
+            <p class="rag-hero__subtitle">
+              Ask questions across your documents. Every answer is retrieved, graded,
+              self-checked, and traceable to the chunks it came from.
+            </p>"""
+    )
+    st.html(
+        f"""
+        <section class="{classes}">
+          <div class="rag-hero__content">
+            <span class="rag-hero__eyebrow">
+              <span class="rag-hero__dot" aria-hidden="true"></span>
+              Corrective RAG · LangGraph
+            </span>
+            <h1 class="rag-hero__title">LangGraph RAG Assistant</h1>{subtitle}
+          </div>
+        </section>
+        """
+    )
+
+
 def render_message(message: dict, index: int, is_new: bool = False) -> None:
     key = f"{'msg-new' if is_new else 'msg'}-{index}-{message['role']}"
     with st.container(key=key):
@@ -293,26 +320,7 @@ with st.sidebar:
 # --------------------------------------------------------------------------
 # Hero (full on the start screen, compact once a conversation is open)
 # --------------------------------------------------------------------------
-if st.session_state.messages:
-    st.subheader("LangGraph RAG Assistant", icon=":material/psychology:")
-else:
-    st.html(
-        """
-        <section class="rag-hero">
-          <div class="rag-hero__content">
-            <span class="rag-hero__eyebrow">
-              <span class="rag-hero__dot" aria-hidden="true"></span>
-              Corrective RAG · LangGraph
-            </span>
-            <h1 class="rag-hero__title">LangGraph RAG Assistant</h1>
-            <p class="rag-hero__subtitle">
-              Ask questions across your documents. Every answer is retrieved, graded,
-              self-checked, and traceable to the chunks it came from.
-            </p>
-          </div>
-        </section>
-        """
-    )
+render_hero(compact=bool(st.session_state.messages))
 
 with st.container(horizontal=True, wrap=True):
     st.badge(

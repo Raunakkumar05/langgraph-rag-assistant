@@ -206,6 +206,43 @@
   animation-delay: 0.16s;
 }
 
+/* ------------------------------ compact hero ----------------------------- */
+
+/* While a conversation is open the hero shrinks to a branded bar so the
+   title, gradient, and motion stay on screen without stealing space. */
+.rag-hero--compact {
+  margin-bottom: 0.85rem;
+  padding: 0.7rem 1rem;
+  border-radius: 14px;
+}
+
+.rag-hero--compact .rag-hero__content {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.9rem;
+}
+
+.rag-hero--compact .rag-hero__eyebrow {
+  margin-bottom: 0;
+  padding: 0.24rem 0.6rem;
+  font-size: 0.62rem;
+}
+
+.rag-hero--compact .rag-hero__title {
+  font-size: 1.15rem;
+  letter-spacing: -0.02em;
+}
+
+.rag-hero--compact::before {
+  opacity: 0.28;
+}
+
+/* The bottom highlight reads as a stray rule in a one-line bar. */
+.rag-hero--compact::after {
+  display: none;
+}
+
 /* ------------------------------ sidebar status --------------------------- */
 
 .rag-status {
