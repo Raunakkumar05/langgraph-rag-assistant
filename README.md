@@ -115,7 +115,8 @@ langgraph-rag-assistant/
 ├── .streamlit/
 │   └── config.toml            # Theme (light + dark) and page defaults
 ├── assets/
-│   └── logo.svg               # App logo / favicon
+│   ├── logo.svg               # App logo / favicon
+│   └── styles.css             # Motion and depth layer for the Streamlit UI
 ├── data/
 │   └── documents/
 │       └── sample_guide.md    # Bundled corpus so the app runs immediately
@@ -291,7 +292,9 @@ The Streamlit UI is built as a small product, not a form:
   badge, collapsible pipeline trace, and expandable source chunks.
 - Suggestion pills for the first question and a clear-conversation action.
 - Dual light/dark theme (`#4F46E5` indigo accent, Inter + JetBrains Mono) defined
-  in `.streamlit/config.toml`; no injected CSS, so it survives Streamlit upgrades.
+  in `.streamlit/config.toml`, with a small motion layer in `assets/styles.css`
+  (hero rise-in, shimmer, typing dots, hover lift) that respects
+  `prefers-reduced-motion`.
 - Graceful configuration errors instead of a blank page when a key is missing.
 
 ## Testing
