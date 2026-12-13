@@ -1,0 +1,20 @@
+# Core LangGraph / LangChain stack
+langgraph>=0.2.0
+langchain-core>=0.3.0
+langchain-openai>=0.2.0
+langchain-groq>=0.2.0
+langchain-ollama>=0.2.0
+langchain-chroma>=0.1.0
+langchain-text-splitters>=0.3.0
+
+# Vector database (also provides the free local ONNX embedder)
+chromadb>=0.5.0
+
+# Document loading / UI / config
+pypdf>=5.0.0
+streamlit>=1.38.0
+python-dotenv>=1.0.0
+
+# Optional: used only by the CRAG web-search fallback node.
+# Set TAVILY_API_KEY in .env to enable it; the app works without it.
+tavily-python>=0.5.0
