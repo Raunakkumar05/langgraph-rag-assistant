@@ -56,8 +56,14 @@ def get_vector_store() -> VectorStore:
 
 def load_index_stats() -> tuple[int, int, str | None]:
     """Return (chunks, documents, error) without blanking the page on failure."""
+    store = get_vector_store()
     try:
-        chunks, documents = get_vector_store().stats()
+        try:
+            chunks, documents = store.stats()
+        except AttributeError:
+            # A long-running server can still hold a pre-reload module in memory.
+            # Fall back to count() so the page stays usable until it restarts.
+            chunks, documents = store.count(), 0
         return chunks, documents, None
     except Exception as exc:
         return 0, 0, str(exc)
@@ -245,12 +251,12 @@ st.caption(
 
 with st.container(horizontal=True, wrap=True):
     st.badge(
-        f"{chunks:,} chunks",
+        f"{chunks:,} chunk{'s' if chunks != 1 else ''}",
         icon=":material/database:",
         color="green" if chunks else "gray",
     )
     st.badge(
-        f"{documents:,} documents",
+        f"{documents:,} document{'s' if documents != 1 else ''}",
         icon=":material/description:",
         color="blue" if documents else "gray",
     )
@@ -265,8 +271,9 @@ st.caption(
 
 if config_error:
     st.error(
-        f"**Configuration error:** {config_error}\n\n"
-        "Copy `.env.example` to `.env`, add a key, and restart the app.",
+        f"**Knowledge base unavailable:** {config_error}\n\n"
+        "Check `.env` (copy it from `.env.example` if it is missing), then "
+        "restart the app.",
         icon=":material/error:",
     )
 
