@@ -1,6 +1,12 @@
-"""Central configuration. Everything is read from environment / .env file."""
+"""Central configuration. Everything is read from environment / .env file.
+
+On Streamlit Community Cloud there is no `.env` file: settings live in the app's
+Secrets panel and are exposed through `st.secrets`. `_env` checks both, so the
+same code runs locally and on Cloud without changes.
+"""
 
 import os
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -10,8 +16,24 @@ BASE_DIR = Path(__file__).resolve().parent
 load_dotenv(BASE_DIR / ".env")
 
 
+def _secret(name: str) -> str | None:
+    """Return a Streamlit secret when running inside a Streamlit app."""
+    streamlit = sys.modules.get("streamlit")
+    if streamlit is None:
+        return None
+    try:
+        if name in streamlit.secrets:
+            return str(streamlit.secrets[name])
+    except Exception:
+        return None
+    return None
+
+
 def _env(name: str, default: str = "") -> str:
-    return os.getenv(name, default).strip()
+    value = os.getenv(name)
+    if value is None or not value.strip():
+        value = _secret(name)
+    return (value if value is not None else default).strip()
 
 
 @dataclass(frozen=True)
@@ -47,12 +69,13 @@ class Settings:
     def validate_llm(self) -> None:
         if self.llm_provider == "openai" and not self.openai_api_key:
             raise RuntimeError(
-                "OPENAI_API_KEY is not set. Add it to .env, or set "
-                "LLM_PROVIDER=groq with GROQ_API_KEY, or LLM_PROVIDER=ollama."
+                "OPENAI_API_KEY is not set. Add it to .env (or the app's "
+                "Secrets on Streamlit Cloud), or set LLM_PROVIDER=groq with "
+                "GROQ_API_KEY, or LLM_PROVIDER=ollama."
             )
         if self.llm_provider == "groq" and not self.groq_api_key:
             raise RuntimeError(
-                "GROQ_API_KEY is not set. Add it to .env "
+                "GROQ_API_KEY is not set. Add it to .env or the app's Secrets "
                 "(Groq keys start with 'gsk_'), or switch LLM_PROVIDER."
             )
 
@@ -60,7 +83,7 @@ class Settings:
         if self.embedding_provider == "openai" and not self.openai_api_key:
             raise RuntimeError(
                 "EMBEDDING_PROVIDER=openai needs OPENAI_API_KEY. If you only have a "
-                "Groq key, set EMBEDDING_PROVIDER=local (free, runs on your machine)."
+                "Groq key, set EMBEDDING_PROVIDER=local (free, runs on CPU)."
             )
 
 

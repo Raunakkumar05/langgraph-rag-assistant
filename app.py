@@ -74,6 +74,21 @@ def get_vector_store() -> VectorStore:
     return VectorStore()
 
 
+@st.cache_resource
+def auto_index_sample_guide() -> str | None:
+    """Index the bundled guide once per server when the store is empty.
+
+    Streamlit Community Cloud resets the filesystem on restart, so a deployed
+    demo would otherwise open with an empty index. Returns an error string when
+    ingestion fails, so the page can stay usable.
+    """
+    try:
+        ingest_sample_documents()
+    except Exception as exc:
+        return str(exc)
+    return None
+
+
 def load_index_stats() -> tuple[int, int, str | None]:
     """Return (chunks, documents, error) without blanking the page on failure."""
     store = get_vector_store()
@@ -249,6 +264,15 @@ st.session_state.setdefault("pending_prompt", None)
 
 chunks, documents, config_error = load_index_stats()
 
+# A fresh deploy (or a restarted Cloud container) has no index. Seed it with the
+# bundled guide so the demo is answerable on first open.
+auto_index_error: str | None = None
+if chunks == 0 and not config_error:
+    with st.spinner("Indexing the sample guide…"):
+        auto_index_error = auto_index_sample_guide()
+    if auto_index_error is None:
+        chunks, documents, config_error = load_index_stats()
+
 with st.sidebar:
     st.subheader("Knowledge base", icon=":material/database:")
     st.html(
@@ -258,6 +282,8 @@ with st.sidebar:
     )
     st.metric("Indexed chunks", f"{chunks:,}", border=True)
     st.caption(f"{documents:,} document(s) · `{settings.collection_name}`")
+    if auto_index_error:
+        st.caption(f":material/warning: Auto-index skipped: {auto_index_error}")
 
     with st.container(border=True):
         uploaded = st.file_uploader(
@@ -345,8 +371,9 @@ st.caption(
 if config_error:
     st.error(
         f"**Knowledge base unavailable:** {config_error}\n\n"
-        "Check `.env` (copy it from `.env.example` if it is missing), then "
-        "restart the app.",
+        "Locally, copy `.env.example` to `.env` and fill in your keys. On "
+        "Streamlit Cloud, add the same keys under **Settings → Secrets**, then "
+        "reboot the app.",
         icon=":material/error:",
     )
 
