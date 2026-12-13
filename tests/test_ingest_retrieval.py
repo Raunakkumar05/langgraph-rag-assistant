@@ -93,6 +93,15 @@ class TestIngestAndRetrieve(unittest.TestCase):
         self.assertEqual(len(results), 2)
         self.assertTrue(all(isinstance(d.page_content, str) for d in results))
 
+    def test_stats_reports_chunks_and_documents(self):
+        chunks = load_and_chunk_from_dir(
+            Path(__file__).resolve().parents[1] / "data" / "documents"
+        )
+        self.store.ingest(chunks)
+        chunk_count, document_count = self.store.stats()
+        self.assertEqual(chunk_count, len(chunks))
+        self.assertEqual(document_count, 1)
+
     def test_reingest_replaces_instead_of_duplicating(self):
         """Deleting before insert is what makes `--ingest` idempotent."""
         chunks = load_and_chunk_from_dir(

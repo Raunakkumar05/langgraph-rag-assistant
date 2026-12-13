@@ -1,7 +1,7 @@
 """Graph state: the single dict that flows through every LangGraph node.
 
-Interview tip: LangGraph nodes are plain functions that take this state and
-return a partial dict of updates. The graph merges those updates in.
+LangGraph nodes are plain functions that take this state and return a partial
+dict of updates; the graph merges those updates before the next node runs.
 """
 
 from typing import List, TypedDict
@@ -22,5 +22,5 @@ class GraphState(TypedDict):
     # "documents" | "web" | "general_knowledge" (set by generate_node)
     answer_source: str
     attempts: int
-    # Human-readable log of which nodes ran — shown in the UI for demos.
+    # Human-readable log of which nodes ran — returned to the CLI and UI.
     steps: List[str]

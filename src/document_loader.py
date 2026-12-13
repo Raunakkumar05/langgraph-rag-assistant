@@ -2,10 +2,10 @@
 
 Uses pypdf directly (no deprecated langchain-community loaders).
 
-Chunking interview points:
-- 1000 chars with 200 overlap is a good fresher default.
+Chunking defaults:
+- 1000 chars with 200 overlap keeps chunks focused without losing context.
 - Overlap prevents an answer being split across a chunk boundary.
-- Keep the source filename in metadata so the UI can show citations.
+- The source filename and page number are kept in metadata for citations.
 """
 
 from pathlib import Path

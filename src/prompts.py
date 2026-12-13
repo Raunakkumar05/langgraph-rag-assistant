@@ -1,4 +1,4 @@
-"""All prompts in one place — easy to tune, easy to explain in an interview."""
+"""All model prompts in one place, so behaviour can be tuned without touching node logic."""
 
 # --- Document relevance grading (Corrective RAG) ---
 RELEVANCE_PROMPT = """You are grading a retrieved document for relevance to a question.

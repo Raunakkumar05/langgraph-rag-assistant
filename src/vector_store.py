@@ -1,6 +1,6 @@
 """ChromaDB wrapper: persistent local vector store.
 
-Interview tip: ingestion = load -> chunk -> embed -> store.
+Ingestion = load -> chunk -> embed -> store.
 Retrieval = embed the question -> nearest neighbours by cosine similarity.
 """
 
@@ -42,6 +42,17 @@ class VectorStore:
         # Deliberately NOT wrapped in try/except: a misconfigured provider
         # should surface a clear error to the CLI/UI, not masquerade as "0 docs".
         return len(self._get_store().get()["ids"])
+
+    def stats(self) -> tuple[int, int]:
+        """Return (chunk_count, document_count) for the current collection."""
+        data = self._get_store().get()
+        chunk_count = len(data.get("ids") or [])
+        sources = {
+            metadata.get("source")
+            for metadata in (data.get("metadatas") or [])
+            if metadata and metadata.get("source")
+        }
+        return chunk_count, len(sources)
 
     def retrieve(self, question: str, k: Optional[int] = None) -> List[Document]:
         """Return the k most similar chunks for a question."""

@@ -1,8 +1,9 @@
 """End-to-end graph tests with a FAKE LLM — no API key, no network.
 
-These tests prove the *routing logic* of the LangGraph workflow, which is the
-part interviewers care about: does the graph retry when hallucination is
-detected? Does it fall back to web search when documents are irrelevant?
+These tests pin down the *routing logic* of the LangGraph workflow: does the
+graph retry when hallucination is detected? Does it fall back to web search when
+documents are irrelevant? Does it answer from general knowledge when nothing
+usable is retrieved, and skip the groundedness check in that case?
 
 Run:  python -m unittest discover -s tests -v
 """

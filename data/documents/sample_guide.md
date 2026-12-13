@@ -1,4 +1,4 @@
-# Sample Guide: LangGraph and RAG (bundled demo document)
+# Sample Guide: LangGraph and RAG (bundled sample document)
 
 ## What is RAG?
 Retrieval-Augmented Generation (RAG) is a technique where a language model first
