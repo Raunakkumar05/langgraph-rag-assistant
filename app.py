@@ -20,6 +20,7 @@ from src.vector_store import VectorStore
 
 BASE_DIR = Path(__file__).resolve().parent
 LOGO_PATH = BASE_DIR / "assets" / "logo.svg"
+STYLES_PATH = BASE_DIR / "assets" / "styles.css"
 
 st.set_page_config(
     page_title="LangGraph RAG Assistant",
@@ -27,10 +28,29 @@ st.set_page_config(
     layout="centered",
     initial_sidebar_state="expanded",
 )
+# st.html treats a CSS path as a stylesheet and renders it without taking space.
+st.html(STYLES_PATH)
+
+# Streamlit 1.68 does not expose theme colors as CSS variables to app CSS, so
+# pass the accent and ink for the active appearance explicitly.
+_is_dark = st.context.theme.type == "dark"
+_ACCENT = "#818cf8" if _is_dark else "#4f46e5"
+_INK = "#e5e7eb" if _is_dark else "#0f172a"
+st.html(f"<style>:root {{ --rag-accent: {_ACCENT}; --rag-ink: {_INK}; }}</style>")
+
 st.logo(str(LOGO_PATH), size="large")
 
 ASSISTANT_AVATAR = ":material/psychology:"
 USER_AVATAR = ":material/person:"
+
+TYPING_HTML = """
+<div class="rag-typing" role="status" aria-live="polite">
+  <span class="rag-typing__dots" aria-hidden="true">
+    <span></span><span></span><span></span>
+  </span>
+  <span class="rag-typing__label">Running the LangGraph pipeline…</span>
+</div>
+"""
 
 SUGGESTIONS = [
     "What is Corrective RAG?",
@@ -111,6 +131,28 @@ def clear_conversation() -> None:
     st.session_state.messages = []
 
 
+def queue_question(text: str | None) -> None:
+    """Store the question before the rerun so the start screen is not rendered."""
+    text = (text or "").strip()
+    if not text:
+        return
+    st.session_state.setdefault("messages", []).append(
+        {"role": "user", "content": text}
+    )
+    st.session_state.pending_prompt = text
+
+
+def submit_question() -> None:
+    value = st.session_state.get("rag-chat-input")
+    queue_question(value if isinstance(value, str) else getattr(value, "text", ""))
+
+
+def submit_suggestion() -> None:
+    picked = st.session_state.get("rag-suggestions")
+    st.session_state["rag-suggestions"] = None
+    queue_question(picked)
+
+
 def build_assistant_message(result: dict) -> dict:
     return {
         "role": "assistant",
@@ -137,10 +179,10 @@ def render_trace(steps: list[str]) -> None:
                 st.caption(detail.strip() or "completed")
 
 
-def render_sources(sources: list[dict]) -> None:
+def render_sources(sources: list[dict], key_prefix: str) -> None:
     with st.expander(f"Sources · {len(sources)}", icon=":material/library_books:"):
-        for source in sources:
-            with st.container(border=True):
+        for index, source in enumerate(sources):
+            with st.container(border=True, key=f"rag-source-{key_prefix}-{index}"):
                 name = source.get("source", "unknown")
                 page = source.get("page")
                 suffix = f" · page {page}" if page else ""
@@ -148,7 +190,7 @@ def render_sources(sources: list[dict]) -> None:
                 st.caption(source.get("excerpt", ""))
 
 
-def render_assistant_body(message: dict) -> None:
+def render_assistant_body(message: dict, key_prefix: str) -> None:
     st.markdown(message.get("content", ""))
     source_meta = SOURCE_META.get(message.get("answer_source", ""))
     if source_meta:
@@ -157,16 +199,18 @@ def render_assistant_body(message: dict) -> None:
     if message.get("steps"):
         render_trace(message["steps"])
     if message.get("sources"):
-        render_sources(message["sources"])
+        render_sources(message["sources"], key_prefix)
 
 
-def render_message(message: dict) -> None:
-    if message["role"] == "user":
-        with st.chat_message("user", avatar=USER_AVATAR):
-            st.markdown(message["content"])
-        return
-    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
-        render_assistant_body(message)
+def render_message(message: dict, index: int, is_new: bool = False) -> None:
+    key = f"{'msg-new' if is_new else 'msg'}-{index}-{message['role']}"
+    with st.container(key=key):
+        if message["role"] == "user":
+            with st.chat_message("user", avatar=USER_AVATAR):
+                st.markdown(message["content"])
+            return
+        with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+            render_assistant_body(message, key_prefix=f"m{index}")
 
 
 # --------------------------------------------------------------------------
@@ -174,11 +218,17 @@ def render_message(message: dict) -> None:
 # --------------------------------------------------------------------------
 if "messages" not in st.session_state:
     st.session_state.messages = []
+st.session_state.setdefault("pending_prompt", None)
 
 chunks, documents, config_error = load_index_stats()
 
 with st.sidebar:
     st.subheader("Knowledge base", icon=":material/database:")
+    st.html(
+        f'<div class="rag-status {"is-live" if chunks else "is-idle"}">'
+        '<span class="rag-status__dot" aria-hidden="true"></span>'
+        f'{"Index live" if chunks else "Index empty"}</div>'
+    )
     st.metric("Indexed chunks", f"{chunks:,}", border=True)
     st.caption(f"{documents:,} document(s) · `{settings.collection_name}`")
 
@@ -241,13 +291,28 @@ with st.sidebar:
 
 
 # --------------------------------------------------------------------------
-# Header
+# Hero (full on the start screen, compact once a conversation is open)
 # --------------------------------------------------------------------------
-st.title("LangGraph RAG Assistant", icon=":material/psychology:")
-st.caption(
-    "Ask questions across your documents. Every answer is grounded in retrieved "
-    "chunks, self-checked, and traceable to its sources."
-)
+if st.session_state.messages:
+    st.subheader("LangGraph RAG Assistant", icon=":material/psychology:")
+else:
+    st.html(
+        """
+        <section class="rag-hero">
+          <div class="rag-hero__content">
+            <span class="rag-hero__eyebrow">
+              <span class="rag-hero__dot" aria-hidden="true"></span>
+              Corrective RAG · LangGraph
+            </span>
+            <h1 class="rag-hero__title">LangGraph RAG Assistant</h1>
+            <p class="rag-hero__subtitle">
+              Ask questions across your documents. Every answer is retrieved, graded,
+              self-checked, and traceable to the chunks it came from.
+            </p>
+          </div>
+        </section>
+        """
+    )
 
 with st.container(horizontal=True, wrap=True):
     st.badge(
@@ -281,11 +346,13 @@ if config_error:
 # --------------------------------------------------------------------------
 # Conversation
 # --------------------------------------------------------------------------
-for message in st.session_state.messages:
-    render_message(message)
+pending_prompt = st.session_state.get("pending_prompt")
+last_index = len(st.session_state.messages) - 1
+for index, message in enumerate(st.session_state.messages):
+    render_message(message, index, is_new=bool(pending_prompt) and index == last_index)
 
 if not st.session_state.messages and not config_error:
-    with st.container(border=True):
+    with st.container(border=True, key="rag-start-card"):
         st.subheader("Start with a question", icon=":material/chat:")
         st.write(
             "The assistant retrieves the most relevant chunks, grades them, and "
@@ -299,36 +366,37 @@ if not st.session_state.messages and not config_error:
                 "the fallback."
             )
 
-prompt = st.chat_input(
+st.chat_input(
     "Ask a question about your documents…",
+    key="rag-chat-input",
     disabled=bool(config_error),
+    on_submit=submit_question,
 )
 
 if not st.session_state.messages and not config_error:
-    suggestions = st.empty()
-    picked = suggestions.pills(
+    st.pills(
         "Try one",
         SUGGESTIONS,
+        key="rag-suggestions",
         label_visibility="collapsed",
+        on_change=submit_suggestion,
     )
-    if picked:
-        prompt = picked
-    if prompt:
-        suggestions.empty()
 
-if prompt:
-    user_message = {"role": "user", "content": prompt}
-    st.session_state.messages.append(user_message)
-    render_message(user_message)
-
-    with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
-        with st.spinner("Running the LangGraph pipeline…"):
+pending_prompt = st.session_state.pop("pending_prompt", None)
+if pending_prompt:
+    with st.container(key="msg-new-live-assistant"):
+        with st.chat_message("assistant", avatar=ASSISTANT_AVATAR):
+            thinking = st.empty()
+            with thinking:
+                st.html(TYPING_HTML)
             try:
-                result = ask_question(get_vector_store(), prompt)
+                result = ask_question(get_vector_store(), pending_prompt)
             except Exception as exc:
+                thinking.empty()
                 st.error(f"Something went wrong: {exc}", icon=":material/error:")
                 st.stop()
-        assistant_message = build_assistant_message(result)
-        render_assistant_body(assistant_message)
+            thinking.empty()
+            assistant_message = build_assistant_message(result)
+            render_assistant_body(assistant_message, key_prefix="live")
 
     st.session_state.messages.append(assistant_message)
