@@ -24,6 +24,7 @@ and cited — together with the LangGraph execution trace behind it.
 - [Embeddings: which model and why](#embeddings-which-model-and-why)
 - [Interface](#interface)
 - [Testing](#testing)
+- [Deploy on Streamlit Community Cloud](#deploy-on-streamlit-community-cloud)
 - [Design notes and limits](#design-notes-and-limits)
 - [Roadmap](#roadmap)
 - [Troubleshooting](#troubleshooting)
@@ -341,6 +342,40 @@ makes LLM-driven routing deterministic and fast.
 4. **Evaluation** — RAGAS faithfulness and answer-relevance scores in CI.
 5. **More formats** — DOCX/HTML loaders and OCR for scanned PDFs.
 6. **Hybrid search** — BM25 + vector ensemble retrieval.
+
+## Deploy on Streamlit Community Cloud
+
+The repo deploys as-is: `app.py` is the entry point, `requirements.txt` has every
+dependency, and the bundled sample guide is indexed automatically when the store
+is empty. Cloud containers have no persistent disk, so that auto-index is what
+makes the public link answerable on first open.
+
+1. Sign in at <https://share.streamlit.io> with the GitHub account that owns the repo.
+2. **Create app** → **Deploy a public app from GitHub**.
+3. Repository `Raunakkumar05/langgraph-rag-assistant`, branch `main`, main file `app.py`.
+4. **Advanced settings** → Python version `3.12`.
+5. **Advanced settings** → Secrets:
+
+```toml
+LLM_PROVIDER = "groq"
+EMBEDDING_PROVIDER = "local"
+GROQ_API_KEY = "gsk_your_key_here"
+GROQ_LLM_MODEL = "openai/gpt-oss-120b"
+# Optional: enables the web-search fallback
+# TAVILY_API_KEY = "tvly_your_key_here"
+```
+
+6. **Deploy**. The first load downloads the ~80 MB ONNX embedding model and embeds
+   the sample guide (tens of seconds); reloads after that are fast.
+
+### What to expect on Cloud
+
+| Topic | Behaviour |
+|---|---|
+| Secrets | `config.py` reads environment variables first, then `st.secrets`, so the same code runs locally and on Cloud |
+| Storage | `chroma_db/` is gitignored and containers are ephemeral: the sample guide is re-indexed after a reboot, and uploaded files last only for the container's lifetime |
+| Keys | Secrets stay server-side, but the app is public — anyone with the link can spend your Groq quota |
+| Embeddings | `local` needs no key and runs on CPU; switching to `openai` requires an OpenAI key and a re-ingest |
 
 ## Troubleshooting
 
